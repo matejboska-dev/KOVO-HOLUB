@@ -2042,3 +2042,6 @@ html.is-gallery-open { overflow: hidden; }
   .gallery { animation: none; }
   .gallery__img, .galleryLink__badge, .gallery__btn { transition: none; }
 }
+
+/* Tmavá karta loga (loga s bílým textem) */
+.logoStrip__card--dark { background: linear-gradient(155deg, #1f2328 0%, #14171a 100%); border-color: rgba(255, 255, 255, 0.08); }
