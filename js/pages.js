@@ -399,3 +399,221 @@
     window.gtag('config', window.KH_GA_ID);
   }
 })();
+
+/* ---------- Lightbox galerie ----------
+   Progresivní vylepšení: <a href="velka.jpg" data-gallery="nazev" data-caption="Popisek">.
+   Viditelný odkaz = náhled položky, další fotky stejné galerie jsou skryté odkazy (hidden).
+   Delegace na document kvůli přechodům Taxi.js. */
+(function () {
+  var FB_URL = 'https://www.facebook.com/kovoholub';
+  var ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+  var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  var ICON_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+  var ICON_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+  var overlay, imgEl, captionEl, counterEl, prevBtn, nextBtn, closeBtn, fbLink;
+  var items = [], index = 0, lastFocus = null, touchX = null, touchY = null;
+
+  function en() {
+    var lang = (document.documentElement.getAttribute('lang') || '').toLowerCase();
+    return lang.indexOf('en') === 0 || window.location.pathname.indexOf('/en/') !== -1;
+  }
+  function tr(cs, enText) { return en() ? enText : cs; }
+
+  function collect(name) {
+    return [].slice.call(document.querySelectorAll('a[data-gallery]')).filter(function (a) {
+      return a.getAttribute('data-gallery') === name && !a.closest('li[hidden]');
+    });
+  }
+
+  function caption(a) {
+    var c = a.getAttribute('data-caption');
+    if (c) return c;
+    var img = a.querySelector('img');
+    return img ? (img.getAttribute('alt') || '') : '';
+  }
+
+  function build() {
+    if (overlay) return;
+    overlay = document.createElement('div');
+    overlay.className = 'gallery';
+    overlay.hidden = true;
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('data-lenis-prevent', '');
+    overlay.innerHTML =
+      '<div class="gallery__bar"><span class="gallery__counter" aria-live="polite"></span>' +
+      '<button type="button" class="gallery__btn gallery__close">' + ICON_X + '</button></div>' +
+      '<div class="gallery__stage"><button type="button" class="gallery__btn gallery__nav gallery__nav--prev">' + ICON_L + '</button>' +
+      '<img class="gallery__img" alt="">' +
+      '<button type="button" class="gallery__btn gallery__nav gallery__nav--next">' + ICON_R + '</button></div>' +
+      '<div class="gallery__foot"><p class="gallery__caption"></p>' +
+      '<a class="gallery__fb" href="' + FB_URL + '" target="_blank" rel="noopener"></a></div>';
+    document.body.appendChild(overlay);
+    imgEl = overlay.querySelector('.gallery__img');
+    captionEl = overlay.querySelector('.gallery__caption');
+    counterEl = overlay.querySelector('.gallery__counter');
+    prevBtn = overlay.querySelector('.gallery__nav--prev');
+    nextBtn = overlay.querySelector('.gallery__nav--next');
+    closeBtn = overlay.querySelector('.gallery__close');
+    fbLink = overlay.querySelector('.gallery__fb');
+
+    closeBtn.addEventListener('click', close);
+    prevBtn.addEventListener('click', function () { go(-1); });
+    nextBtn.addEventListener('click', function () { go(1); });
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay || e.target.classList.contains('gallery__stage')) close();
+    });
+    overlay.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+    overlay.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { touchX = null; return; }
+      touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+    }, { passive: true });
+    overlay.addEventListener('touchend', function (e) {
+      if (touchX === null) return;
+      var dx = e.changedTouches[0].clientX - touchX;
+      var dy = e.changedTouches[0].clientY - touchY;
+      touchX = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    imgEl.addEventListener('load', function () { imgEl.classList.add('is-ready'); });
+  }
+
+  function labels() {
+    overlay.setAttribute('aria-label', tr('Fotogalerie', 'Photo gallery'));
+    closeBtn.setAttribute('aria-label', tr('Zavřít galerii', 'Close gallery'));
+    prevBtn.setAttribute('aria-label', tr('Předchozí fotka', 'Previous photo'));
+    nextBtn.setAttribute('aria-label', tr('Další fotka', 'Next photo'));
+    fbLink.textContent = tr('Další realizace na Facebooku', 'More projects on Facebook');
+  }
+
+  function show(i) {
+    index = (i + items.length) % items.length;
+    var a = items[index];
+    imgEl.classList.remove('is-ready');
+    imgEl.alt = caption(a);
+    imgEl.src = a.href;
+    if (imgEl.complete && imgEl.naturalWidth) imgEl.classList.add('is-ready');
+    captionEl.textContent = caption(a);
+    counterEl.textContent = (index + 1) + ' / ' + items.length;
+    var multi = items.length > 1;
+    prevBtn.hidden = !multi; nextBtn.hidden = !multi;
+    if (multi) {
+      [items[(index + 1) % items.length], items[(index - 1 + items.length) % items.length]].forEach(function (n) {
+        var pre = new Image(); pre.src = n.href;
+      });
+    }
+  }
+
+  function go(d) { if (items.length > 1) show(index + d); }
+
+  function open(a) {
+    var name = a.getAttribute('data-gallery');
+    items = collect(name);
+    var start = items.indexOf(a);
+    if (start < 0) { items = [a]; start = 0; }
+    build(); labels();
+    lastFocus = document.activeElement;
+    overlay.hidden = false;
+    document.documentElement.classList.add('is-gallery-open');
+    show(start);
+    closeBtn.focus();
+  }
+
+  function close() {
+    if (!overlay || overlay.hidden) return;
+    overlay.hidden = true;
+    document.documentElement.classList.remove('is-gallery-open');
+    imgEl.removeAttribute('src');
+    if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+    lastFocus = null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-gallery]');
+    if (!a) return;
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open(a);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!overlay || overlay.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    else if (e.key === 'Tab') {
+      var f = [closeBtn, prevBtn, nextBtn, fbLink].filter(function (el) { return el && !el.hidden; });
+      var i = f.indexOf(document.activeElement);
+      e.preventDefault();
+      f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+  });
+
+  // Štítek „Zobrazit fotky (N)“ na odkazech s třídou .galleryLink
+  function initBadges() {
+    [].forEach.call(document.querySelectorAll('a[data-gallery]'), function (a) { a.setAttribute('data-taxi-ignore', ''); });
+    [].forEach.call(document.querySelectorAll('a.galleryLink[data-gallery]'), function (a) {
+      var n = collect(a.getAttribute('data-gallery')).length || 1;
+      var text = n > 1 ? tr('Zobrazit fotky (' + n + ')', 'View photos (' + n + ')') : tr('Zobrazit foto', 'View photo');
+      var badge = a.querySelector('.galleryLink__badge');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'galleryLink__badge';
+        badge.setAttribute('aria-hidden', 'true');
+        a.appendChild(badge);
+      }
+      badge.innerHTML = ICON_CAM + '<span>' + text + '</span>';
+      var base = caption(a);
+      a.setAttribute('aria-label', (base ? base + ': ' : '') + text);
+    });
+  }
+
+  // Fotogalerie na /reference: prvních 12 fotek, tlačítko „Zobrazit další“
+  var LIMIT = 12;
+  function getGrid() { return document.querySelector('ul.photoGrid[id]'); }
+  function initPhotoGrid() {
+    var grid = getGrid();
+    if (!grid) return;
+    var more = document.getElementById('galerieMore');
+    if (!more) {
+      more = document.createElement('div');
+      more.id = 'galerieMore';
+      more.className = 'photoGrid__more';
+      more.innerHTML = '<button type="button" class="btn btn--stroke"><span class="btn__label"></span></button>';
+      grid.parentNode.insertBefore(more, grid.nextSibling);
+      more.querySelector('button').addEventListener('click', function () {
+        grid.setAttribute('data-expanded', '1');
+        applyLimit();
+      });
+    }
+    var label = tr('Zobrazit další', 'Show more');
+    var lb = more.querySelector('.btn__label');
+    lb.textContent = label; lb.setAttribute('data-label', label);
+    applyLimit();
+  }
+  function applyLimit() {
+    var grid = getGrid();
+    var more = document.getElementById('galerieMore');
+    if (!grid || !more) return;
+    var expanded = grid.getAttribute('data-expanded') === '1';
+    var visible = [].filter.call(grid.children, function (li) { return !li.hidden; });
+    visible.forEach(function (li, i) { li.classList.toggle('is-extra', !expanded && i >= LIMIT); });
+    more.hidden = expanded || visible.length <= LIMIT;
+  }
+  document.addEventListener('click', function (e) {
+    var f = e.target.closest && e.target.closest('[data-filter-target]');
+    var grid = getGrid();
+    if (f && grid && document.querySelector(f.getAttribute('data-filter-target')) === grid) {
+      grid.removeAttribute('data-expanded');
+      setTimeout(applyLimit, 0);
+    }
+  });
+
+  function initAll() { initBadges(); initPhotoGrid(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll); else initAll();
+  var root = document.querySelector('[data-taxi]');
+  if (root && window.MutationObserver) {
+    new MutationObserver(function () { close(); initAll(); }).observe(root, { childList: true });
+  }
+})();
