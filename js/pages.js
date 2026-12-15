@@ -156,17 +156,6 @@
     }
   }, true);
 
-  // 4. Bezpečnostní pojistka úvodního loaderu (max 1,1 s na 1. návštěvě)
-  setTimeout(function () {
-    var pt = document.querySelector('.pageTransition');
-    if (pt && getComputedStyle(pt).visibility !== 'hidden' && parseFloat(getComputedStyle(pt).opacity) > 0.05) {
-      pt.style.transition = 'opacity 0.25s ease';
-      pt.style.opacity = '0';
-      pt.style.visibility = 'hidden';
-      pt.style.pointerEvents = 'none';
-    }
-  }, 1100);
-
   // 5. Lightbox galerie epoch (O firmě / 100 let / archivní fotky)
   var lbEl = null;
   var lbItems = [];
