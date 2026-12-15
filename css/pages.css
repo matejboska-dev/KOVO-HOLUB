@@ -2045,3 +2045,8 @@ html.is-gallery-open { overflow: hidden; }
 
 /* Tmavá karta loga (loga s bílým textem) */
 .logoStrip__card--dark { background: linear-gradient(155deg, #1f2328 0%, #14171a 100%); border-color: rgba(255, 255, 255, 0.08); }
+
+/* Fotka u karty ve Strojním parku */
+.bannerSpecs__media { height: auto; aspect-ratio: 3 / 2; overflow: hidden; border-radius: var(--br-sm, 6px); margin-bottom: 1rem; }
+.bannerSpecs__media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+.bannerSpecs__media:hover img { transform: scale(1.04); }
